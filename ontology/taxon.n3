@@ -1,0 +1,44 @@
+@prefix ecopunk: <https://ecopunk.org/ontology/biosphere#> .
+@prefix dwc: <http://rs.tdwg.org/dwc/terms/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://ecopunk.org/entity/taxa/eucalyptus-regnans>
+    a ecopunk:TaxonEmbodiment , dwc:Taxon ;
+    dwc:scientificName "Eucalyptus regnans F.Muell." ;
+    dwc:vernacularName "Mountain Ash" ;
+    dwc:family "Myrtaceae" ;
+    dwc:order "Myrtales" ;
+    dwc:taxonConceptID <https://id.biodiversity.org.au/taxon/apni/51290024> ;
+    ecopunk:gbifUsageKey "3176566"^^xsd:integer ;
+    ecopunk:alaOccurrenceCount "9513"^^xsd:integer ;
+    ecopunk:domesticationStatus "wild_indigenous" ;
+    ecopunk:fireResponse "obligate_seeder_tallest_angiosperm" ;
+    ecopunk:maxHeightM "55.0"^^xsd:double ;
+    ecopunk:canopyWidthM "22.0"^^xsd:double ;
+    ecopunk:rootDepthM "6.5"^^xsd:double ;
+    ecopunk:leafMassPerAreaGm2 "165.0"^^xsd:double ;
+    ecopunk:leafDryMatterContentMgG "425.0"^^xsd:double ;
+    ecopunk:leafNitrogenMgG "16.4"^^xsd:double ;
+    ecopunk:seedDryMassMg "1.25"^^xsd:double ;
+    prov:wasDerivedFrom <https://doi.org/10.1038/s41597-021-01006-6> , <https://id.biodiversity.org.au/taxon/apni/51290024> .
+
+<https://ecopunk.org/entity/taxa/corvus-coronoides> ecopunk:canPerchOnTaxon <https://ecopunk.org/entity/taxa/eucalyptus-regnans> .
+<https://ecopunk.org/entity/taxa/dacelo-novaeguineae> ecopunk:canPerchOnTaxon <https://ecopunk.org/entity/taxa/eucalyptus-regnans> .
+<https://ecopunk.org/entity/taxa/phascolarctos-cinereus> ecopunk:canGrazeTaxon <https://ecopunk.org/entity/taxa/eucalyptus-regnans> .
+
+{
+    ?bird ecopunk:canPerchOnTaxon <https://ecopunk.org/entity/taxa/eucalyptus-regnans> ;
+          ecopunk:landsOnBough ?tree .
+    ?tree ecopunk:taxon <https://ecopunk.org/entity/taxa/eucalyptus-regnans> .
+} => {
+    ?tree ecopunk:activatesMorph <https://ecopunk.org/entity/taxa/eucalyptus-regnans#morph_bough_perch_deflection> ;
+          ecopunk:emitsTopic <https://ecopunk.org/topic/bough_perch_impulse> .
+} .
+
+{
+    ?tree ecopunk:taxon <https://ecopunk.org/entity/taxa/eucalyptus-regnans> ;
+          ecopunk:plantedOnSlopedTerrain ?cell .
+} => {
+    ?tree ecopunk:enforcesSubterraneanRootBoundaryIK <https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_taproot_tip> .
+} .

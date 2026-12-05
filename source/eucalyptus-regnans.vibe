@@ -3508,132 +3508,194 @@ let assembly = capability.invoke("hypermedia.manifold.sweep_assembly_profile", {
     ]
 });
 
-let bark_maps = capability.invoke("hypermedia.surface.synthesize_maps", {
-    side: 256,
-    seed: 4404,
-    tint: [0.87, 0.85, 0.79],
-    contrast: 0.28,
-    relief: 0.004,
-    bands: [18, 2],
-    band_strength: 0.52,
-    roughness: 0.44,
-    metallic: 0.0
+let frame_mesh = capability.invoke("hypermedia.manifold.simplify", {
+    mesh: assembly.mesh, mode: "decimate", target_triangles: 4800, max_error: 0.015
 });
-let bark_pbr_set = capability.invoke("hypermedia.surface.pack_pbr_set", {
-    colour: bark_maps.colour,
-    normal: bark_maps.normal,
-    orm: bark_maps.orm
+let unwrapped = capability.invoke("hypermedia.surface.unwrap_slim", {
+    mesh: frame_mesh, iterations: 4
 });
-let pbr_10d = capability.invoke("hypermedia.manifold.compile_10d_pbr", {
-    mesh: assembly.mesh,
-    topology: true,
-    spatial_index: true,
-    camera_position: [36.0, 22.0, 42.0],
-    camera_target: [0.2, 18.0, 0.0],
-    camera_up: [0.0, 1.0, 0.0],
-    camera_fov: 42.0,
-    camera_near: 0.2
+let mikkt = capability.invoke("hypermedia.surface.compute_mikktspace", {
+    mesh: frame_mesh, uvs: unwrapped.uvs
+});
+let surface_maps = capability.invoke("hypermedia.surface.synthesize_maps", {
+    side: 512, seed: 71800, tint: [0.220, 0.460, 0.240], contrast: 0.28, relief: 0.005,
+    bands: [18, 3], band_strength: 0.36, roughness: 0.56, metallic: 0.0
+});
+let surface_pbr_set = capability.invoke("hypermedia.surface.pack_pbr_set", {
+    colour: surface_maps.colour, normal: surface_maps.normal, orm: surface_maps.orm
+});
+let bsdf = capability.invoke("hypermedia.surface.compile_bsdf_graph", {
+    closure: "principled_v2", base_color: [0.220, 0.460, 0.240],
+    roughness: 0.56, metallic: 0.0, ior: 1.5, coat_weight: 0.0, thin_film_nm: 0.0
 });
 
-let substrate_m64 = capability.invoke("hypermedia.geodesy.compile_m64", {
-    origin_lat_lon: [-37.68, 145.68],
-    base_elevation_m: 620.0,
-    grid_side: 16,
-    record_mode: "strata",
-    strokes: [
-        { op: "raise", x: 8.0, y: 8.0, radius: 5.5, strength: 0.55, falloff: "smoothstep" },
-        { op: "smooth", x: 8.0, y: 8.0, radius: 9.5, strength: 0.35, falloff: "gaussian" }
+let pbr_base = capability.invoke("hypermedia.manifold.compile_10d_pbr", {
+    mesh: frame_mesh,
+    source_10d: unwrapped.container_10d,
+    tangents: mikkt.tangents,
+    bsdf_graph: bsdf.bsdf_json,
+    colour_map: surface_pbr_set.colour,
+    normal_map: surface_pbr_set.normal,
+    orm_map: surface_pbr_set.orm,
+    albedo: surface_maps.colour,
+    entity_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans",
+    topology: true,
+    spatial_index: true
+});
+
+// Dual Subterranean Root-Horizon SKL2 + Woody Trunk/Bough/Perch Canopy SKL2 Rig
+let skl2 = capability.invoke("hypermedia.kinetics.compile_skl2_rig", {
+    source: pbr_base,
+    joints: [
+        { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_root_collar", swing_twist_rad: [0.05, 0.05, -0.03, 0.03], solver_regime: 0, bone_length_m: 0.15, segment_mass_kg: 4070.0, epistemic_tier: 2, confidence_q8: 235 },
+        { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_taproot_mid", parent: 0, swing_twist_rad: [0.28, 0.28, -0.12, 0.12], solver_regime: 1, bone_length_m: 3.25, segment_mass_kg: 1850.0, epistemic_tier: 2, confidence_q8: 225 },
+        { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_taproot_tip", parent: 1, swing_twist_rad: [0.35, 0.35, -0.15, 0.15], solver_regime: 1, bone_length_m: 3.25, segment_mass_kg: 1110.0, epistemic_tier: 2, confidence_q8: 220 },
+        { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_lateral_root_e", parent: 0, swing_twist_rad: [0.35, 0.35, -0.15, 0.15], solver_regime: 1, bone_length_m: 7.7, segment_mass_kg: 1295.0, epistemic_tier: 2, confidence_q8: 220 },
+        { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_lateral_root_w", parent: 0, swing_twist_rad: [0.35, 0.35, -0.15, 0.15], solver_regime: 1, bone_length_m: 7.7, segment_mass_kg: 1295.0, epistemic_tier: 2, confidence_q8: 220 },
+        { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_trunk_mid", parent: 0, swing_twist_rad: [0.18, 0.18, -0.08, 0.08], solver_regime: 1, bone_length_m: 24.75, segment_mass_kg: 4440.0, epistemic_tier: 2, confidence_q8: 235 },
+        { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_bough_perch_e", parent: 5, swing_twist_rad: [0.42, 0.42, -0.20, 0.20], solver_regime: 1, bone_length_m: 7.04, segment_mass_kg: 1480.0, epistemic_tier: 2, confidence_q8: 230 },
+        { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_bough_perch_w", parent: 5, swing_twist_rad: [0.42, 0.42, -0.20, 0.20], solver_regime: 1, bone_length_m: 7.04, segment_mass_kg: 1480.0, epistemic_tier: 2, confidence_q8: 230 },
+        { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_canopy_apex", parent: 5, swing_twist_rad: [0.55, 0.55, -0.25, 0.25], solver_regime: 1, bone_length_m: 26.4, segment_mass_kg: 1480.0, epistemic_tier: 2, confidence_q8: 230 }
     ]
 });
 
+let rig_binds = [
+    { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_root_collar", world_position_m: [0.0, 0.0, 0.0], world_rotor_wxyz: [1.0, 0.0, 0.0, 0.0] },
+    { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_taproot_mid", world_position_m: [0.0, -3.12, 0.0], world_rotor_wxyz: [1.0, 0.0, 0.0, 0.0] },
+    { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_taproot_tip", world_position_m: [0.0, -5.98, 0.0], world_rotor_wxyz: [1.0, 0.0, 0.0, 0.0] },
+    { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_lateral_root_e", world_position_m: [6.16, -2.08, 0.0], world_rotor_wxyz: [1.0, 0.0, 0.0, 0.0] },
+    { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_lateral_root_w", world_position_m: [-6.16, -2.08, 0.0], world_rotor_wxyz: [1.0, 0.0, 0.0, 0.0] },
+    { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_trunk_mid", world_position_m: [0.0, 23.1, 0.0], world_rotor_wxyz: [1.0, 0.0, 0.0, 0.0] },
+    { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_bough_perch_e", world_position_m: [5.72, 37.4, 0.0], world_rotor_wxyz: [1.0, 0.0, 0.0, 0.0] },
+    { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_bough_perch_w", world_position_m: [-5.72, 37.4, 0.0], world_rotor_wxyz: [1.0, 0.0, 0.0, 0.0] },
+    { iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_canopy_apex", world_position_m: [0.0, 50.6, 0.0], world_rotor_wxyz: [1.0, 0.0, 0.0, 0.0] }
+];
+
+let base_skin = capability.invoke("hypermedia.kinetics.bind_skin_and_morphs", {
+    source: skl2.container_10d, rig: skl2.rig, binds: rig_binds, method: "envelope",
+    falloff_m: 13.53, actor_group_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_root_collar", context_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans"
+});
+
+let skinned = capability.invoke("hypermedia.kinetics.bind_skin_and_morphs", {
+    source: skl2.container_10d, rig: skl2.rig, binds: rig_binds, method: "envelope",
+    falloff_m: 13.53, actor_group_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_root_collar", context_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans",
+    morph_targets: [
+        {
+            iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#morph_browsed_or_harvested_canopy",
+            deltas: [
+                { vertex: 0, position_m: [0.0, -2.2, 0.0] },
+                { vertex: 1, position_m: [0.015, -1.65, 0.0] }
+            ]
+        },
+        {
+            iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#morph_bough_perch_deflection",
+            deltas: [
+                { vertex: 2, position_m: [0.0, -1.375, 0.0] },
+                { vertex: 3, position_m: [0.0, -1.1, 0.0] }
+            ]
+        }
+    ]
+});
+
+let pheno_lo = capability.invoke("hypermedia.kinetics.step_cartoon_kinetics", {
+    source: base_skin.mesh, steps: 4, step_s: 0.02, mass_kg: 16280.0, rest_height_m: 55.0, pivot_m: [0.0, 0.0, 0.0],
+    initial_spring_displacement_m: -2.2, initial_spring_velocity_m_s: 0.0
+});
+let pheno_hi = capability.invoke("hypermedia.kinetics.step_cartoon_kinetics", {
+    source: base_skin.mesh, steps: 4, step_s: 0.02, mass_kg: 20720.0, rest_height_m: 55.0, pivot_m: [0.0, 0.0, 0.0],
+    initial_spring_displacement_m: 2.75, initial_spring_velocity_m_s: 0.0
+});
+
+let eont_10d = capability.invoke("qualia.manifold.compile_ssm1_and_eont_affordances", {
+    source: skl2.container_10d,
+    taxon_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans",
+    envelope: { length_m: [0.20, 55.0], width_m: [0.20, 55.0], height_m: [0.30, 135.3], mass_kg: [3700.0, 55500.0] },
+    frame_mass_kg: 18500.0,
+    phenotypes: [
+        { mesh: base_skin.mesh, mass_kg: 18500.0 },
+        { mesh: pheno_lo.mesh, mass_kg: 16280.0 },
+        { mesh: pheno_hi.mesh, mass_kg: 20720.0 }
+    ],
+    mode_count: 2,
+    affordances: [
+        { action_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#act_arboreal_perch", anchor_joint_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_bough_perch_e", capability_iri: "https://ecopunk.org/ontology/biosphere#ArborealPerchAndBrowse", topic_iri: "https://ecopunk.org/topic/bough_perch_impulse", category: "physical" },
+        { action_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#act_harvest_or_browse", anchor_joint_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_canopy_apex", capability_iri: "https://ecopunk.org/ontology/biosphere#CanopyBrowseOrHarvest", topic_iri: "https://ecopunk.org/topic/canopy_harvested", category: "biological" },
+        { action_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#act_clamp_root_horizon", anchor_joint_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#joint_taproot_tip", capability_iri: "https://ecopunk.org/ontology/biosphere#SubterraneanRootBoundaryIK", topic_iri: "https://ecopunk.org/topic/root_horizon_clamped", category: "sensing" }
+    ],
+    developmental_keyframes: [
+        { age_days: 30.0, stage: 0, crown_scale: 0.05, trunk_scale: 0.05, lai_multiplier: 0.03 },
+        { age_days: 730.0, stage: 1, crown_scale: 0.36, trunk_scale: 0.38, lai_multiplier: 0.42 },
+        { age_days: 3650.0, stage: 2, crown_scale: 1.00, trunk_scale: 1.00, lai_multiplier: 1.00 },
+        { age_days: 18250.0, stage: 3, crown_scale: 1.12, trunk_scale: 1.24, lai_multiplier: 0.68 },
+        { age_days: 29200.0, stage: 4, crown_scale: 0.78, trunk_scale: 1.20, lai_multiplier: 0.02 }
+    ]
+});
+
+let gtop_res = capability.invoke("qualia.topology.harbour_gtop_geometry_graphs", {
+    source: base_skin.mesh,
+    geometry_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#gtop",
+    metric_regime: "Euclidean",
+    graphs: [
+        {
+            graph_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#root_dripline_and_perch_sockets",
+            role: "SemanticOverlay",
+            morphology: "DirectedMultigraph",
+            anchors: [
+                { domain: "Vertex", cell_index: 0 },
+                { domain: "Vertex", cell_index: 1 },
+                { domain: "Vertex", cell_index: 2 }
+            ],
+            edges: []
+        }
+    ]
+});
+
+let lod1_mesh = capability.invoke("hypermedia.manifold.simplify", { mesh: frame_mesh, mode: "decimate", target_triangles: 1200, max_error: 0.035 });
+let lod2_mesh = capability.invoke("hypermedia.manifold.simplify", { mesh: frame_mesh, mode: "decimate", target_triangles: 260, max_error: 0.095 });
+let lod1_10d = capability.invoke("hypermedia.manifold.compile_10d_pbr", { mesh: lod1_mesh, albedo: surface_maps.colour, entity_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#lod1", topology: true, spatial_index: true });
+let lod2_10d = capability.invoke("hypermedia.manifold.compile_10d_pbr", { mesh: lod2_mesh, albedo: surface_maps.colour, entity_iri: "https://ecopunk.org/entity/taxa/eucalyptus-regnans#lod2", topology: true, spatial_index: true });
+
+let substrate_m64 = capability.invoke("hypermedia.geodesy.compile_m64", {
+    origin_lat_lon: [-37.65, 145.72], base_elevation_m: 680.0, grid_side: 16, record_mode: "strata",
+    strokes: [
+        { op: "raise", x: 8.0, y: 8.0, radius: 5.5, strength: 0.22, falloff: "gaussian" },
+        { op: "smooth", x: 8.0, y: 8.0, radius: 7.0, strength: 0.30, falloff: "gaussian" }
+    ]
+});
+
+let prospect = capability.invoke("hypermedia.electromagnetics.synthesize_prospect_leaf_emf", {
+    chlorophyll_ug_cm2: 48.0, carotenoid_ug_cm2: 10.56, anthocyanin_ug_cm2: 2.2,
+    water_ewt_g_cm2: 0.018, dry_matter_lma_g_cm2: 0.0165, mesophyll_n: 1.72,
+    cuticle_ior: 1.49, cuticle_roughness: 0.28
+});
 let field_emf = capability.invoke("hypermedia.electromagnetics.compile_emf", {
-    origin: [-14.0, -6.0, -14.0],
-    voxel_size: 2.0,
-    grid_dims: [3, 3, 3],
-    epoch_s: 1700000000.0,
+    origin: [-13.2, -5.2, -13.2], voxel_size: 8.8, grid_dims: [3, 3, 3], epoch_s: 1732060800.0,
     sources: [
-        { position: [0.0, 32.0, 0.0], e_amplitude: [3.2, 5.1, 2.0], wavelength_nm: 550.0, phase: 0.0, stokes: [0.20, 0.10, 0.0] },
-        { position: [-4.5, 28.0, 3.2], e_amplitude: [3.8, 1.8, 1.2], wavelength_nm: 670.0, phase: 0.25, stokes: [0.26, 0.04, 0.0] },
-        { position: [4.2, 30.5, -3.5], e_amplitude: [4.4, 3.6, 2.2], wavelength_nm: 850.0, phase: 0.50, stokes: [0.34, 0.14, 0.0] },
-        { position: [0.2, 16.0, 0.1], e_amplitude: [2.4, 2.1, 1.8], wavelength_nm: 580.0, phase: 0.15, stokes: [0.12, 0.05, 0.0] },
-        { position: [0.0, -1.2, 0.0], e_amplitude: [1.8, 1.4, 3.2], wavelength_nm: 450.0, phase: 0.65, stokes: [0.09, 0.04, 0.0] },
-        { position: [5.5, -0.8, 3.5], e_amplitude: [1.5, 1.2, 2.4], wavelength_nm: 520.0, phase: 0.85, stokes: [0.07, 0.05, 0.0] }
+        { position: [0.0, 35.75, 0.0], e_amplitude: [2.8, 4.2, 1.6], wavelength_nm: 550.0, phase: 0.0, stokes: [0.18, 0.06, 0.0] },
+        { position: [0.0, 48.4, 0.0], e_amplitude: [4.0, 3.1, 1.8], wavelength_nm: 850.0, phase: 0.35, stokes: [0.28, 0.10, 0.0] }
     ],
     dipoles: [
-        { position: [0.0, 4.5, 0.0], dipole_moment: [0.0, 0.065, 0.0], carrier_hz: 1150.0, potential_v: -0.092, label: "tall_xylem_sap_streaming_potential" },
-        { position: [0.4, 28.5, 0.2], dipole_moment: [0.030, 0.085, 0.022], carrier_hz: 2400000000.0, potential_v: 0.038, label: "regnans_canopy_rf_dielectric_attenuation" },
-        { position: [0.0, -1.2, 0.0], dipole_moment: [0.0, 0.085, 0.0], carrier_hz: 12.5, potential_v: -0.115, label: "mycorrhizal_rhizosphere_action_potential_12_5hz" },
-        { position: [4.2, -0.8, 2.8], dipole_moment: [0.045, 0.022, 0.038], carrier_hz: 32.0, potential_v: -0.068, label: "hyphal_network_lateral_emf_waveguide_32hz" },
-        { position: [-3.8, -3.2, -2.5], dipole_moment: [0.015, 0.055, -0.020], carrier_hz: 0.85, potential_v: -0.074, label: "deep_sinker_hydraulic_lift_streaming_potential" }
+        { position: [0.0, -2.6, 0.0], dipole_moment: [0.018, 0.032, -0.012], carrier_hz: 14.0, potential_v: -0.062, label: "mycorrhizal_rhizosphere_14hz" }
     ],
-    constitutive: {
-        epsilon_r: 14.2,
-        mu_r: 1.0,
-        conductivity_s_per_m: 0.068,
-        model: "wet_sclerophyll_canopy_and_mycorrhizal_rhizosphere_emf",
-        label: "Eucalyptus regnans PAR/NIR canopy + 0.1-50Hz mycorrhizal rhizosphere EMF waveguide"
-    }
+    constitutive: { epsilon_r: 13.4, mu_r: 1.0, conductivity_s_per_m: 0.058, model: "woody_canopy_prospect_par_nir", label: "Eucalyptus regnans F.Muell. PROSPECT canopy & rhizosphere EMF" }
 });
-let spectral_slice = capability.invoke("hypermedia.electromagnetics.render_spectral_slice", {
-    emf: field_emf,
-    axis: "z",
-    slice_index: 12,
-    width: 256,
-    height: 256,
-    exposure: 1.6
-});
+let spectral_slice = capability.invoke("hypermedia.electromagnetics.render_spectral_slice", { emf: field_emf, axis: "z", slice_index: 1, width: 256, height: 256, exposure: 1.5 });
 let spectral_slice_png = capability.invoke("hypermedia.radiance.encode_rgba_png", { image: spectral_slice });
 
-let xpbd_wind = capability.invoke("hypermedia.kinetics.step_island_xpbd", {
-    bodies: [
-        { id: "00_deep_taproot_sinker", position: [0.0, -4.6, 0.0], velocity: [0.0, 0.0, 0.0], radius: 0.45, inv_mass: 0.0 },
-        { id: "00_buttress_anchor", position: [0.0, 0.2, 0.0], velocity: [0.0, 0.0, 0.0], radius: 1.85, inv_mass: 0.0 },
-        { id: "01_stocking_collar", position: [0.05, 4.5, 0.03], velocity: [0.0, 0.0, 0.0], radius: 0.90, inv_mass: 0.02 },
-        { id: "02_columnar_bole", position: [0.18, 16.0, 0.12], velocity: [0.04, 0.0, -0.02], radius: 0.56, inv_mass: 0.08 },
-        { id: "03_crown_fork", position: [0.22, 24.0, 0.14], velocity: [0.12, 0.0, -0.05], radius: 0.44, inv_mass: 0.18 },
-        { id: "04_leader_alpha", position: [1.15, 34.8, 0.42], velocity: [0.26, 0.02, -0.09], radius: 0.28, inv_mass: 0.35 },
-        { id: "04_leader_beta", position: [-2.85, 33.4, 1.95], velocity: [0.24, 0.01, -0.08], radius: 0.26, inv_mass: 0.38 },
-        { id: "04_leader_gamma", position: [0.95, 32.4, -2.95], velocity: [0.22, 0.01, -0.08], radius: 0.25, inv_mass: 0.40 },
-        { id: "05_canopy_0", position: [2.4646, 20.7484, 2.8755], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_8", position: [1.8853, 26.6113, 3.6114], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_16", position: [0.7471, 32.9794, -0.0242], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_24", position: [7.4601, 23.7308, 2.8624], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_32", position: [-7.4036, 25.6165, 1.8560], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_40", position: [4.0971, 28.2503, -5.6310], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_48", position: [2.4754, 29.3212, 5.9411], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_56", position: [-6.8626, 32.7965, -1.3552], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_64", position: [6.0629, 33.1195, -4.2164], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_72", position: [-2.5800, 26.6671, -1.0048], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_80", position: [1.3397, 29.9166, 0.5391], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_88", position: [10.0762, 26.1132, 3.6942], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_96", position: [3.2802, 27.1756, -6.4102], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_104", position: [-2.6422, 29.8459, -4.9742], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_112", position: [5.4570, 32.4872, -5.1108], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_120", position: [-4.0297, 33.0497, 3.5334], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 },
-        { id: "05_canopy_128", position: [-3.2408, 34.3295, 2.4769], velocity: [0.42, 0.04, -0.18], radius: 0.85, inv_mass: 1.0 }
-    ],
-    area_override: {
-        bounds_min: [-16.0, -6.5, -16.0],
-        bounds_max: [16.0, 42.0, 16.0],
-        gravity: [0.0, -9.81, 0.0],
-        linear_damping: 0.16,
-        wind: [5.2, 0.35, -2.1]
-    },
-    dt: 0.015625,
-    steps: 8,
-    substeps: 4,
-    ground_y: -5.5
-});
-
 let mut asset = { files: [
-    { key: "eucalyptus-regnans.10d", resource: assembly.container_10d },
-    { key: "eucalyptus-regnans-pbr.10d", resource: pbr_10d },
+    { key: "eucalyptus-regnans.10d", resource: eont_10d.container_10d },
+    { key: "eucalyptus-regnans-pbr.10d", resource: eont_10d.container_10d },
+    { key: "eucalyptus-regnans-skinned.10d", resource: skinned.container_10d },
+    { key: "lods/lod0.10d", resource: skinned.container_10d },
+    { key: "lods/lod1.10d", resource: lod1_10d },
+    { key: "lods/lod2.10d", resource: lod2_10d },
+    { key: "eucalyptus-regnans-gtop.q42", resource: gtop_res.gtop },
     { key: "eucalyptus-regnans-substrate.m64", resource: substrate_m64 },
     { key: "eucalyptus-regnans-field.emf", resource: field_emf },
     { key: "turnaround.png", resource: assembly.turntable_png },
     { key: "blueprint.svg", resource: assembly.blueprint_svg },
     { key: "spectral-slice.png", resource: spectral_slice_png },
-    { key: "bark-albedo.png", resource: bark_pbr_set.colour },
-    { key: "bark-normal.png", resource: bark_pbr_set.normal },
-    { key: "bark-orm.png", resource: bark_pbr_set.orm }
+    { key: "foliage-albedo.png", resource: surface_pbr_set.colour },
+    { key: "foliage-normal.png", resource: surface_pbr_set.normal },
+    { key: "foliage-orm.png", resource: surface_pbr_set.orm }
 ] };
